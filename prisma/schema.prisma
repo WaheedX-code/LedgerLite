@@ -13,6 +13,12 @@ model User {
   email     String    @unique
   role      Role      @default(MEMBER)
   apiKey    String?   @unique
+  // Rotation (Project 3, Deliverable 6): when a key is rotated, the old
+  // hash moves here and stays valid for the grace window (see
+  // API_KEY_ROTATION_GRACE_MS in lib/auth.ts), so integrations get time
+  // to switch over. Revoking clears both columns.
+  apiKeyPrevious  String?   @unique
+  apiKeyRotatedAt DateTime?
   createdAt DateTime  @default(now())
   expenses  Expense[]
   invoices  Invoice[]

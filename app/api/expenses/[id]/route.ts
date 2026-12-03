@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   getCurrentUser,
   assertOwnerOrAdmin,
+  isCrossTenantAdminRead,
   UnauthenticatedError,
   ForbiddenError,
 } from "@/lib/auth";
@@ -17,7 +18,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     assertOwnerOrAdmin(user, expense.ownerId);
 
     // TICKET-01 / SR-2 (b): ADMIN deleting a resource they don't own.
-    if (user.role === "ADMIN" && expense.ownerId !== user.id) {
+    if (isCrossTenantAdminRead(user, expense.ownerId)) {
       await logAdminCrossTenantAccess({
         actorId: user.id,
         resourceType: "Expense",

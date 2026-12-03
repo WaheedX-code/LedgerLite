@@ -140,8 +140,12 @@ No secrets are required to run this pipeline beyond the default
   applied at the app layer.
 
 ## Known simplifications (call these out explicitly in the Project 3 writeup, don't hide them)
-- The public API key is stored in plaintext in this demo; a production
-  version would store a hash and show the raw key exactly once at creation.
+- The public API key is stored as a SHA-256 hash, not in plaintext (see
+  `lib/auth.ts` `hashApiKey` / `getUserByApiKey`); the raw key is shown
+  exactly once, at generation, and is never stored or retrievable
+  afterwards. Keys created before hashing was introduced were never
+  migrated, so an old raw key still sitting in the database can no longer
+  authenticate, and there is still no rotation endpoint.
 - There's no rate limiting on `/api/v1/*` in this repo — that control is
   intentionally deferred to the edge layer, covered in Product B.
 - Admin promotion is a manual SQL step, not a UI flow — acceptable for a

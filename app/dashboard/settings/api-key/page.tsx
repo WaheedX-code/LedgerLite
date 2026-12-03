@@ -7,10 +7,12 @@ import { useState, useEffect } from "react";
  * exists anywhere in the codebase" — Project 1, confirmed via runtime
  * evidence). See app/api/account/api-key/route.ts for the explicit
  * scope boundary between what this project built (hashed storage, a
- * real generate/revoke UI) and what remains Project 3's job
- * (TICKET-02: updating the lookup to hash-and-compare; TICKET-07: scope
- * metadata). The known-incomplete state is surfaced to the user
- * directly below, not hidden.
+ * real generate/revoke UI) and what remains open (TICKET-07: scope
+ * metadata on the key, a separate, not-yet-scoped enhancement).
+ * TICKET-02 is CLOSED: lib/auth.ts getUserByApiKey() hashes the incoming
+ * raw key with the same hashApiKey() used at generation before querying,
+ * so a key generated here authenticates against the public API endpoint
+ * — see tests/api-key-auth.test.ts for the regression coverage.
  */
 export default function ApiKeySettingsPage() {
   const [hasKey, setHasKey] = useState<boolean | null>(null);
@@ -67,14 +69,12 @@ export default function ApiKeySettingsPage() {
       </p>
 
       <div className="rounded border border-amber/40 bg-amber/5 p-4 mb-6 text-sm">
-        <strong className="block mb-1">Known limitation, stated plainly:</strong>
-        This key is stored securely (hashed, not in plaintext) as of this
-        change. However, until a related backend fix ships, a newly
-        generated key will not yet successfully authenticate against the
-        public API endpoint — the verification step on that side still
-        expects the old storage format. Full end-to-end functionality is
-        tracked separately; this page and the storage fix are complete on
-        their own.
+        <strong className="block mb-1">How your key is stored:</strong>
+        Your key is stored as a SHA-256 hash, never in plaintext, and a key
+        generated here works against the public API straight away. The raw
+        key is shown exactly once, when you generate it — copy it then, it
+        cannot be viewed again. Keys carry no scope metadata yet: a key
+        grants the same access as the account that created it.
       </div>
 
       {error && (

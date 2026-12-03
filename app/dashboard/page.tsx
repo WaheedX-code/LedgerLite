@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, ownerScope, hasCrossTenantRows } from "@/lib/auth";
+import { logAdminCrossTenantListAccess } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 
 function formatCents(cents: number) {
@@ -14,12 +15,22 @@ export default async function DashboardHome() {
 
   // Ownership filter applied here even though this is a read-only summary —
   // consistency matters more than "it's just a dashboard". An ADMIN sees all.
-  const where = user.role === "ADMIN" ? {} : { ownerId: user.id };
+  const where = ownerScope(user);
 
   const [invoices, expenses] = await Promise.all([
     prisma.invoice.findMany({ where, orderBy: { createdAt: "desc" }, take: 5 }),
     prisma.expense.findMany({ where, orderBy: { createdAt: "desc" }, take: 5 }),
   ]);
+
+  // TICKET-01 / SR-2 (b): this page is where most admin reading happens —
+  // the API list routes log cross-tenant reads, and so must this one.
+  // One entry per resource type per request, same as the API routes.
+  if (hasCrossTenantRows(user, invoices)) {
+    await logAdminCrossTenantListAccess({ actorId: user.id, resourceType: "Invoice" });
+  }
+  if (hasCrossTenantRows(user, expenses)) {
+    await logAdminCrossTenantListAccess({ actorId: user.id, resourceType: "Expense" });
+  }
 
   const outstandingCents = invoices
     .filter((i) => i.status !== "paid")

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser, UnauthenticatedError } from "@/lib/auth";
+import { getCurrentUser, UnauthenticatedError, ownerScope, hasCrossTenantRows } from "@/lib/auth";
 import { createExpenseSchema } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { logAdminCrossTenantListAccess } from "@/lib/audit";
@@ -7,12 +7,12 @@ import { logAdminCrossTenantListAccess } from "@/lib/audit";
 export async function GET() {
   try {
     const user = await getCurrentUser();
-    const where = user.role === "ADMIN" ? {} : { ownerId: user.id };
+    const where = ownerScope(user);
     const expenses = await prisma.expense.findMany({ where });
 
     // TICKET-01 / SR-2 (b) - same pattern as GET /api/invoices: one entry
     // per qualifying request, not one per row.
-    if (user.role === "ADMIN" && expenses.some((exp) => exp.ownerId !== user.id)) {
+    if (hasCrossTenantRows(user, expenses)) {
       await logAdminCrossTenantListAccess({ actorId: user.id, resourceType: "Expense" });
     }
 

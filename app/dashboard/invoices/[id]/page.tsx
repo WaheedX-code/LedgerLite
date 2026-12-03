@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getCurrentUser, assertOwnerOrAdmin, ForbiddenError } from "@/lib/auth";
+import { logAdminCrossTenantAccess } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import StatusControl from "./status-control";
 
@@ -31,6 +32,21 @@ export default async function InvoiceDetailPage({
   } catch (e) {
     if (e instanceof ForbiddenError) notFound(); // 404, not 403 — avoids confirming the ID exists
     throw e;
+  }
+
+  // TICKET-01 / SR-2 (b): an ADMIN reading an invoice they do not own
+  // leaves an audit entry, same as the API item routes. The dashboard
+  // detail page is a read path, not just a view — without this, an
+  // admin opening another member's invoice here is invisible to the
+  // audit log. Logged after the ownership check, so a non-owner MEMBER
+  // (404 above) never produces an entry.
+  if (user.role === "ADMIN" && invoice.ownerId !== user.id) {
+    await logAdminCrossTenantAccess({
+      actorId: user.id,
+      resourceType: "Invoice",
+      resourceId: invoice.id,
+      resourceOwnerId: invoice.ownerId,
+    });
   }
 
   const total = invoice.items.reduce(

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, ownerScope, hasCrossTenantRows } from "@/lib/auth";
+import { logAdminCrossTenantListAccess } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 
 function formatCents(cents: number) {
@@ -11,12 +12,18 @@ function formatCents(cents: number) {
 
 export default async function ExpensesPage() {
   const user = await getCurrentUser();
-  const where = user.role === "ADMIN" ? {} : { ownerId: user.id };
+  const where = ownerScope(user);
 
   const expenses = await prisma.expense.findMany({
     where,
     orderBy: { createdAt: "desc" },
   });
+
+  // TICKET-01 / SR-2 (b): an ADMIN listing expenses that include at least
+  // one row they don't own. One entry per request, same as GET /api/expenses.
+  if (hasCrossTenantRows(user, expenses)) {
+    await logAdminCrossTenantListAccess({ actorId: user.id, resourceType: "Expense" });
+  }
 
   return (
     <div>

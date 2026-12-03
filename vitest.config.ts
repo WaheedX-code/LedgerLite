@@ -10,6 +10,16 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     globals: true,
   },
+  // tsconfig.json sets "jsx": "preserve" for Next.js. Vitest follows
+  // that and leaves JSX untransformed, which then fails import
+  // analysis on any .tsx under test (dashboard pages). Override the
+  // transform for tests only: the automatic runtime matches what Next
+  // compiles to, and no test file itself uses JSX. (Vite 8 transforms
+  // with oxc by default, so this must be the oxc option — an esbuild
+  // jsx option is silently ignored when oxc options are present.)
+  oxc: {
+    jsx: { runtime: "automatic" },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./"),
