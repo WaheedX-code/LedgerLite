@@ -75,6 +75,38 @@ export function assertOwnerOrAdmin(user: User, resourceOwnerId: string) {
   }
 }
 
+/**
+ * The role field is read in exactly one place: here. Every other file
+ * asks one of these helpers instead of comparing user.role itself.
+ * That is what "authorization lives here, once" means in practice —
+ * the Project 2 coding standard (Rule 2) as written, which the old
+ * code did not actually follow: fourteen role comparisons were spread
+ * across eight files, and they had already drifted from each other.
+ */
+export function isAdmin(user: User): boolean {
+  return user.role === "ADMIN";
+}
+
+/** The Prisma filter for "everything this user may see": an ADMIN sees
+ * all rows, a MEMBER only their own. Same shape the routes used to
+ * build inline with a ternary. */
+export function ownerScope(user: User): { ownerId?: string } {
+  return isAdmin(user) ? {} : { ownerId: user.id };
+}
+
+/** True when an ADMIN is looking at a resource owned by someone else —
+ * the exact condition SR-2 says must leave an audit entry. */
+export function isCrossTenantAdminRead(user: User, resourceOwnerId: string): boolean {
+  return isAdmin(user) && resourceOwnerId !== user.id;
+}
+
+/** List version of the same condition: true when an ADMIN's result set
+ * contains at least one row owned by someone else. A MEMBER's rows are
+ * all their own, so this is false for them by construction. */
+export function hasCrossTenantRows(user: User, rows: { ownerId: string }[]): boolean {
+  return isAdmin(user) && rows.some((row) => row.ownerId !== user.id);
+}
+
 /** Validates the x-api-key header used by the public integration endpoint
  * (Project 3's OWASP API Top 10 target).
  *
@@ -92,8 +124,27 @@ export function hashApiKey(rawKey: string): string {
   return crypto.createHash("sha256").update(rawKey).digest("hex");
 }
 
+/**
+ * Rotation grace window (Project 3, Deliverable 6): after a key is
+ * rotated, the previous key keeps working for this long so integrations
+ * have time to switch over, then it stops. A key that was never rotated
+ * has no grace period to draw on — apiKeyRotatedAt is null.
+ */
+export const API_KEY_ROTATION_GRACE_MS = 24 * 60 * 60 * 1000;
+
 export async function getUserByApiKey(apiKey: string | null): Promise<User | null> {
   if (!apiKey) return null;
   const hashed = hashApiKey(apiKey);
-  return prisma.user.findUnique({ where: { apiKey: hashed } });
+  const byCurrent = await prisma.user.findUnique({ where: { apiKey: hashed } });
+  if (byCurrent) return byCurrent;
+
+  // Previous key, inside its grace window. Outside the window it is
+  // simply dead — no error distinguishes "expired" from "wrong", so a
+  // caller probing old keys learns nothing.
+  const byPrevious = await prisma.user.findUnique({ where: { apiKeyPrevious: hashed } });
+  if (!byPrevious || !byPrevious.apiKeyRotatedAt) return null;
+  if (Date.now() - byPrevious.apiKeyRotatedAt.getTime() > API_KEY_ROTATION_GRACE_MS) {
+    return null;
+  }
+  return byPrevious;
 }

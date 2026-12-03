@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   getCurrentUser,
   assertOwnerOrAdmin,
+  isAdmin,
+  isCrossTenantAdminRead,
   UnauthenticatedError,
   ForbiddenError,
 } from "@/lib/auth";
@@ -21,7 +23,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
     assertOwnerOrAdmin(user, invoice.ownerId);
 
     // TICKET-01 / SR-2 (b): ADMIN reading a resource they don't own.
-    if (user.role === "ADMIN" && invoice.ownerId !== user.id) {
+    if (isCrossTenantAdminRead(user, invoice.ownerId)) {
       await logAdminCrossTenantAccess({
         actorId: user.id,
         resourceType: "Invoice",
@@ -57,7 +59,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     // status-transition validation below ultimately succeeds or fails —
     // the admin's access to this specific resource is the event being
     // recorded, not the outcome of the write.
-    if (user.role === "ADMIN" && invoice.ownerId !== user.id) {
+    if (isCrossTenantAdminRead(user, invoice.ownerId)) {
       await logAdminCrossTenantAccess({
         actorId: user.id,
         resourceType: "Invoice",
@@ -79,7 +81,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     // assertOwnerOrAdmin's all-access-for-ADMIN pattern); a MEMBER may only
     // move status forward per LEGAL_INVOICE_STATUS_TRANSITIONS.
     if (
-      user.role !== "ADMIN" &&
+      !isAdmin(user) &&
       !isLegalInvoiceStatusTransition(invoice.status, parsed.data.status)
     ) {
       return NextResponse.json(
@@ -127,7 +129,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     // Logged before the delete call: if the delete itself throws, we
     // still want a record that the admin attempted access to this
     // specific foreign-owned resource.
-    if (user.role === "ADMIN" && invoice.ownerId !== user.id) {
+    if (isCrossTenantAdminRead(user, invoice.ownerId)) {
       await logAdminCrossTenantAccess({
         actorId: user.id,
         resourceType: "Invoice",

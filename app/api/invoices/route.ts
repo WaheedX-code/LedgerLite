@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser, UnauthenticatedError } from "@/lib/auth";
+import { getCurrentUser, UnauthenticatedError, ownerScope, hasCrossTenantRows } from "@/lib/auth";
 import { createInvoiceSchema } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { logAdminCrossTenantListAccess } from "@/lib/audit";
@@ -7,7 +7,7 @@ import { logAdminCrossTenantListAccess } from "@/lib/audit";
 export async function GET() {
   try {
     const user = await getCurrentUser();
-    const where = user.role === "ADMIN" ? {} : { ownerId: user.id };
+    const where = ownerScope(user);
     const invoices = await prisma.invoice.findMany({ where, include: { items: true } });
 
     // TICKET-01 / SR-2 (b): ADMIN listing invoices that include at least
@@ -17,7 +17,7 @@ export async function GET() {
     // usage. An ADMIN whose result set happens to contain ONLY their own
     // invoices does not trigger this — the condition is genuinely
     // cross-tenant access, not merely being an admin.
-    if (user.role === "ADMIN" && invoices.some((inv) => inv.ownerId !== user.id)) {
+    if (hasCrossTenantRows(user, invoices)) {
       await logAdminCrossTenantListAccess({ actorId: user.id, resourceType: "Invoice" });
     }
 

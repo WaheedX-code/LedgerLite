@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, isAdmin, ownerScope, hasCrossTenantRows } from "@/lib/auth";
+import { logAdminCrossTenantListAccess } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 
 function formatCents(cents: number) {
@@ -17,13 +18,19 @@ const statusColor: Record<string, string> = {
 
 export default async function InvoicesPage() {
   const user = await getCurrentUser();
-  const where = user.role === "ADMIN" ? {} : { ownerId: user.id };
+  const where = ownerScope(user);
 
   const invoices = await prisma.invoice.findMany({
     where,
     orderBy: { createdAt: "desc" },
-    include: { owner: user.role === "ADMIN" },
+    include: { owner: isAdmin(user) },
   });
+
+  // TICKET-01 / SR-2 (b): an ADMIN listing invoices that include at least
+  // one row they don't own. One entry per request, same as GET /api/invoices.
+  if (hasCrossTenantRows(user, invoices)) {
+    await logAdminCrossTenantListAccess({ actorId: user.id, resourceType: "Invoice" });
+  }
 
   return (
     <div>
@@ -39,7 +46,7 @@ export default async function InvoicesPage() {
             <div className="ledger-row hover:bg-rule/10">
               <span>
                 {inv.clientName}
-                {user.role === "ADMIN" && "owner" in inv && (
+                {isAdmin(user) && "owner" in inv && (
                   <span className="ml-2 font-mono text-xs text-ink/40">
                     ({(inv as any).owner?.email})
                   </span>

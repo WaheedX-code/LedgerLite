@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, isAdmin } from "@/lib/auth";
 
 export default async function DashboardLayout({
   children,
@@ -27,7 +27,7 @@ export default async function DashboardLayout({
               <Link href="/dashboard/settings/api-key" className="hover:text-ink">
                 API key
               </Link>
-              {user.role === "ADMIN" && (
+              {isAdmin(user) && (
                 <span className="font-mono text-xs uppercase tracking-wide text-amber">
                   Admin view
                 </span>

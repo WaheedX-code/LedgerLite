@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import crypto from "crypto";
 import { getCurrentUser, UnauthenticatedError, hashApiKey } from "@/lib/auth";
+import { generateRawApiKey } from "@/lib/api-key-rotation";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -30,21 +30,10 @@ import { prisma } from "@/lib/prisma";
  * separate, not-yet-scoped enhancement.
  */
 
-function generateRawKey(): string {
-  // 32 random bytes, base64url-encoded — sk_live_-style prefix so it's
-  // recognizable as a LedgerLite key in logs/screenshots without
-  // resembling a real Stripe/Clerk key (see Project 1, Evidence Item 6,
-  // for why using a realistic-looking fake key format matters when
-  // testing — the same reasoning applies here in reverse: a real key
-  // should NOT be mistakable for a well-known vendor's format).
-  const random = crypto.randomBytes(32).toString("base64url");
-  return `llk_live_${random}`;
-}
-
 export async function POST(_req: NextRequest) {
   try {
     const user = await getCurrentUser();
-    const rawKey = generateRawKey();
+    const rawKey = generateRawApiKey();
     const hashed = hashApiKey(rawKey);
 
     await prisma.user.update({
@@ -68,9 +57,11 @@ export async function POST(_req: NextRequest) {
 export async function DELETE(_req: NextRequest) {
   try {
     const user = await getCurrentUser();
+    // Revoking clears the previous key too — a revoked key must not
+    // keep working through its rotation grace window.
     await prisma.user.update({
       where: { id: user.id },
-      data: { apiKey: null },
+      data: { apiKey: null, apiKeyPrevious: null, apiKeyRotatedAt: null },
     });
     return new NextResponse(null, { status: 204 });
   } catch (e) {
@@ -88,7 +79,10 @@ export async function GET(_req: NextRequest) {
   // even if we did.
   try {
     const user = await getCurrentUser();
-    return NextResponse.json({ hasApiKey: Boolean(user.apiKey) });
+    return NextResponse.json({
+      hasApiKey: Boolean(user.apiKey),
+      hasPreviousKey: Boolean(user.apiKeyPrevious),
+    });
   } catch (e) {
     if (e instanceof UnauthenticatedError) {
       return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
