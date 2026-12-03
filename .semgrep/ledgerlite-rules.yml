@@ -209,6 +209,33 @@ rules:
           if ($X && isLegalInvoiceStatusTransition(...)) { ... }
       - pattern-not-inside: |
           if ($X || isLegalInvoiceStatusTransition(...)) { ... }
+      # CORRECTED Entry 4 (3 Dec 2026, verified locally — Entry 4 as
+      # proposed does NOT work, see note below): the real guard is an
+      # early return, so the prisma update is a SIBLING after the `if`,
+      # not nested inside it — and pattern-not-inside only suppresses a
+      # match syntactically INSIDE the given pattern. Adding the
+      # if-shaped entry verbatim was tested 3 Dec 2026: `semgrep
+      # --validate` passes but the finding on
+      # app/api/invoices/[id]/route.ts:90-93 survives. A bare call
+      # between ellipses in a function body
+      # (`{ ... isLegalInvoiceStatusTransition(...) ... }`) does not
+      # even parse — same class of error as Entry 3, Attempt 1, and a
+      # bad entry silently drops this whole rule (verified: the scan
+      # then reports 0 findings everywhere, including on a seeded
+      # unguarded write). What does work is scoping the exclusion to
+      # the enclosing function and naming the guard's exact if-shape
+      # inside it: the write is inside PATCH, and PATCH contains this
+      # if. Verified 3 Dec 2026 with semgrep 1.188.0: real handler 0
+      # findings; seeded unguarded write still flags; guard call in a
+      # DIFFERENT function than the write still flags. Trade-off,
+      # stated plainly: this excludes any status write in a function
+      # containing this guard if, not only writes the guard actually
+      # protects. That is the narrowest shape Semgrep's pattern
+      # language can express for an early-return guard without taint
+      # tracking; the rule stays WARNING, so a human still sees it in
+      # the advisory pass if the shape changes.
+      - pattern-not-inside: |
+          async function $FUNC($...ARGS) { ... if ($X && !isLegalInvoiceStatusTransition(...)) { ... } ... }
 
   # -------------------------------------------------------------------
   # Rule 5 (Deliverable 1) / TICKET-12: a Prisma upsert() call must not

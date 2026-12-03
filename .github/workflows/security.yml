@@ -80,30 +80,25 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Audit — block on critical
-        # TEMPORARY THRESHOLD CHANGE (documented in Deliverable 4, Tuning
-        # Log — "no blanket suppression" applies to entire rules, not to
-        # this kind of dated, ticketed, scoped exception):
-        #
-        # Originally --audit-level=high. Lowered to --audit-level=critical
-        # on 2026-08-24 because npm audit's high-severity findings are
-        # currently dominated by pre-existing Next.js 14.2.35 advisories
-        # (TICKET-P2-01) whose real fix is a two-major-version upgrade
-        # requiring a coordinated @clerk/nextjs bump — not something any
-        # single PR should be expected to resolve, and not something this
-        # gate should block EVERY unrelated PR on in the meantime.
-        #
-        # This is NOT "ignore high-severity findings" — critical severity
-        # still blocks unconditionally, and the full high/moderate/low
-        # report still generates every run via the informational step
-        # below and is reviewed as part of Deliverable 9 (SBOM dependency
-        # risk review), not silently dropped.
-        #
-        # REVERT CONDITION: as soon as TICKET-P2-01 (Next.js upgrade) is
-        # resolved, change --audit-level back to high. Do not leave this
-        # at critical-only past that point — check TICKET-P2-01's status
-        # before assuming this exception still applies.
-        run: npm audit --audit-level=critical
+      - name: Audit — block on high, named exceptions only
+        # HIGH THRESHOLD, RESTORED 2026-12-03 (replaces the critical-only
+        # threshold from 2026-08-24; see Deliverable 4, Tuning Log,
+        # Entry 1). `--audit-level=high` alone cannot express "high,
+        # except these reviewed advisories", so the gate is
+        # scripts/npm-audit-gate.mjs: it runs `npm audit --json` and
+        # fails on ANY high/critical advisory whose GHSA ID is not in
+        # scripts/npm-audit-exceptions.json, unexpired, with a dated
+        # revert condition. Reviewed 2026-12-03: 15 high/critical
+        # advisories excepted — 12 in next@14.2.35 + 2 in the postcss
+        # bundled under it (all revert when TICKET-P2-01 closes with
+        # the Next.js upgrade) and 1 in zod@3.25.76 (reverts on the
+        # zod 4.x major upgrade). Everything else at high/critical
+        # fails the build, including any NEW advisory. The patch-fixable
+        # findings from that same review (vite, vitest, source-map-js,
+        # postcss-selector-parser) were fixed in package-lock.json, not
+        # excepted. Do NOT lower this back to critical-only and do NOT
+        # extend an exception's expiry without a fresh review.
+        run: node scripts/npm-audit-gate.mjs
       - name: Audit — full report (informational, always runs)
         if: always()
         run: npm audit --json > npm-audit-full.json || true
