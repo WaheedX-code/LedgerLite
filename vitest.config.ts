@@ -18,7 +18,7 @@ export default defineConfig({
   // with oxc by default, so this must be the oxc option — an esbuild
   // jsx option is silently ignored when oxc options are present.)
   oxc: {
-    jsx: "automatic",
+    jsx: { runtime: "automatic" },
   },
   resolve: {
     alias: {
