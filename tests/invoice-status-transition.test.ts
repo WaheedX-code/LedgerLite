@@ -73,7 +73,7 @@ describe("PATCH /api/invoices/[id] — status transition guard (SR-1)", () => {
     vi.mocked(getCurrentUser).mockResolvedValue(OWNER as any);
     prismaMock.invoice.findUnique.mockResolvedValue(paidInvoice() as any);
 
-    const res = await PATCH(patchRequest("draft"), { params: { id: "inv_status_test" } });
+    const res = await PATCH(patchRequest("draft"), { params: Promise.resolve({ id: "inv_status_test" }) });
 
     expect(res.status).toBe(400);
     expect(prismaMock.invoice.update).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe("PATCH /api/invoices/[id] — status transition guard (SR-1)", () => {
     vi.mocked(getCurrentUser).mockResolvedValue(OWNER as any);
     prismaMock.invoice.findUnique.mockResolvedValue(paidInvoice() as any);
 
-    const res = await PATCH(patchRequest("sent"), { params: { id: "inv_status_test" } });
+    const res = await PATCH(patchRequest("sent"), { params: Promise.resolve({ id: "inv_status_test" }) });
 
     expect(res.status).toBe(400);
     expect(prismaMock.invoice.update).not.toHaveBeenCalled();
@@ -99,7 +99,7 @@ describe("PATCH /api/invoices/[id] — status transition guard (SR-1)", () => {
       status: "draft",
     } as any);
 
-    const res = await PATCH(patchRequest("draft"), { params: { id: "inv_status_test" } });
+    const res = await PATCH(patchRequest("draft"), { params: Promise.resolve({ id: "inv_status_test" }) });
 
     expect(res.status).toBe(200);
     expect(prismaMock.invoice.update).toHaveBeenCalledWith({

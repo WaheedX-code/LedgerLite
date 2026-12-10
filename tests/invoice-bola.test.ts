@@ -54,7 +54,7 @@ const OWNED_INVOICE = {
 };
 
 function buildParams(id: string) {
-  return { params: { id } };
+  return { params: Promise.resolve({ id }) };
 }
 
 describe("GET /api/invoices/[id] — cross-tenant access (BOLA)", () => {

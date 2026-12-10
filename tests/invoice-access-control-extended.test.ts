@@ -50,7 +50,7 @@ const DRAFT_INVOICE = {
 };
 
 function buildParams(id: string) {
-  return { params: { id } };
+  return { params: Promise.resolve({ id }) };
 }
 
 function patchRequest(id: string, body: unknown) {

@@ -11,7 +11,8 @@ import { updateInvoiceStatusSchema, isLegalInvoiceStatusTransition } from "@/lib
 import { prisma } from "@/lib/prisma";
 import { logStatusChange, logAdminCrossTenantAccess } from "@/lib/audit";
 
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const user = await getCurrentUser();
     const invoice = await prisma.invoice.findUnique({
@@ -46,7 +47,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   }
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const user = await getCurrentUser();
     const invoice = await prisma.invoice.findUnique({ where: { id: params.id } });
@@ -117,7 +119,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const user = await getCurrentUser();
     const invoice = await prisma.invoice.findUnique({ where: { id: params.id } });

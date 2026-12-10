@@ -9,7 +9,8 @@ import {
 import { prisma } from "@/lib/prisma";
 import { logAdminCrossTenantAccess } from "@/lib/audit";
 
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const user = await getCurrentUser();
     const expense = await prisma.expense.findUnique({ where: { id: params.id } });

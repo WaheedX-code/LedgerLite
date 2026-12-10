@@ -61,7 +61,7 @@ describe("Dashboard invoice detail page — negative authorisation (TICKET-09)",
     vi.mocked(getCurrentUser).mockResolvedValue(OTHER_MEMBER as any);
     prismaMock.invoice.findUnique.mockResolvedValue(INVOICE as any);
 
-    await expect(InvoiceDetailPage({ params: { id: INVOICE.id } })).rejects.toThrow(
+    await expect(InvoiceDetailPage({ params: Promise.resolve({ id: INVOICE.id }) })).rejects.toThrow(
       "NEXT_NOT_FOUND"
     );
     expect(prismaMock.auditLog.create).not.toHaveBeenCalled();
@@ -71,7 +71,7 @@ describe("Dashboard invoice detail page — negative authorisation (TICKET-09)",
     vi.mocked(getCurrentUser).mockResolvedValue(OWNER as any);
     prismaMock.invoice.findUnique.mockResolvedValue(null);
 
-    await expect(InvoiceDetailPage({ params: { id: "inv_does_not_exist" } })).rejects.toThrow(
+    await expect(InvoiceDetailPage({ params: Promise.resolve({ id: "inv_does_not_exist" }) })).rejects.toThrow(
       "NEXT_NOT_FOUND"
     );
     expect(prismaMock.auditLog.create).not.toHaveBeenCalled();
@@ -81,7 +81,7 @@ describe("Dashboard invoice detail page — negative authorisation (TICKET-09)",
     vi.mocked(getCurrentUser).mockResolvedValue(OWNER as any);
     prismaMock.invoice.findUnique.mockResolvedValue(INVOICE as any);
 
-    const page = await InvoiceDetailPage({ params: { id: INVOICE.id } });
+    const page = await InvoiceDetailPage({ params: Promise.resolve({ id: INVOICE.id }) });
 
     expect(page).toBeDefined();
     expect(prismaMock.auditLog.create).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ describe("Dashboard invoice detail page — ADMIN cross-tenant read (TICKET-01 /
     vi.mocked(getCurrentUser).mockResolvedValue(ADMIN as any);
     prismaMock.invoice.findUnique.mockResolvedValue(INVOICE as any);
 
-    const page = await InvoiceDetailPage({ params: { id: INVOICE.id } });
+    const page = await InvoiceDetailPage({ params: Promise.resolve({ id: INVOICE.id }) });
 
     expect(page).toBeDefined();
     expect(prismaMock.auditLog.create).toHaveBeenCalledTimes(1);
@@ -116,7 +116,7 @@ describe("Dashboard invoice detail page — ADMIN cross-tenant read (TICKET-01 /
     vi.mocked(getCurrentUser).mockResolvedValue(ADMIN as any);
     prismaMock.invoice.findUnique.mockResolvedValue({ ...INVOICE, ownerId: ADMIN.id } as any);
 
-    const page = await InvoiceDetailPage({ params: { id: INVOICE.id } });
+    const page = await InvoiceDetailPage({ params: Promise.resolve({ id: INVOICE.id }) });
 
     expect(page).toBeDefined();
     expect(prismaMock.auditLog.create).not.toHaveBeenCalled();

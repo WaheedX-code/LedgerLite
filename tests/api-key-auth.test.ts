@@ -58,7 +58,7 @@ const OWNED_INVOICE = {
 };
 
 function buildParams(id: string) {
-  return { params: { id } };
+  return { params: Promise.resolve({ id }) };
 }
 
 function requestWithKey(invoiceId: string, key: string | null) {

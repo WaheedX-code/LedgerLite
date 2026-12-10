@@ -18,7 +18,8 @@ import { prisma } from "@/lib/prisma";
  *    x-api-key header with the same hashApiKey() function used at
  *    generation time before querying — see tests/api-key-auth.test.ts.
  */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const apiKey = req.headers.get("x-api-key");
   const user = await getUserByApiKey(apiKey);
 

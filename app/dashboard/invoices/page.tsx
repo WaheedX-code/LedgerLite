@@ -3,6 +3,8 @@ import { getCurrentUser, isAdmin, ownerScope, hasCrossTenantRows } from "@/lib/a
 import { logAdminCrossTenantListAccess } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 
+// @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
+
 function formatCents(cents: number) {
   return (cents / 100).toLocaleString("en-US", {
     style: "currency",
