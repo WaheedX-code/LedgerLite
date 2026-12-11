@@ -69,7 +69,7 @@ describe("PATCH /api/invoices/[id] — cross-tenant access (BOLA)", () => {
     // A legal transition (draft -> sent) is used deliberately: this proves
     // the denial is the OWNERSHIP check, not a rejected status transition.
     // assertOwnerOrAdmin() runs before the transition-legality check in the
-    // route (see route.ts lines 41-57), so this also confirms ordering:
+    // route (see route.ts lines 50-87), so this also confirms ordering:
     // authorization is checked before business-logic validation, not after.
     vi.mocked(getCurrentUser).mockResolvedValue(OTHER_MEMBER as any);
     prismaMock.invoice.findUnique.mockResolvedValue(DRAFT_INVOICE as any);
