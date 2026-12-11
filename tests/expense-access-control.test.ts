@@ -47,7 +47,7 @@ const OWNED_EXPENSE = {
 };
 
 function buildParams(id: string) {
-  return { params: { id } };
+  return { params: Promise.resolve({ id }) };
 }
 
 describe("DELETE /api/expenses/[id] — cross-tenant access (BOLA)", () => {

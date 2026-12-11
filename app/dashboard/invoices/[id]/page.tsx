@@ -4,6 +4,8 @@ import { logAdminCrossTenantAccess } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import StatusControl from "./status-control";
 
+// @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
+
 function formatCents(cents: number) {
   return (cents / 100).toLocaleString("en-US", {
     style: "currency",
@@ -11,11 +13,12 @@ function formatCents(cents: number) {
   });
 }
 
-export default async function InvoiceDetailPage({
-  params,
-}: {
-  params: { id: string };
-}) {
+export default async function InvoiceDetailPage(
+  props: {
+    params: Promise<{ id: string }>;
+  }
+) {
+  const params = await props.params;
   const user = await getCurrentUser();
   const invoice = await prisma.invoice.findUnique({
     where: { id: params.id },
